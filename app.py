@@ -102,8 +102,8 @@ class RadioWindow(QWidget):
         self.transmitting = False
         self.receiving = False
         self.audio_level = 0.0
-        self.status_text = "Sintonizado • Wi-Fi Local"
-        self.mode = "WIFI_LOCAL"
+        self.status_text = "Conectando ao servidor global..."
+        self.mode = "INTERNET_GLOBAL"
         self.pulse_phase = 0.0
         self.radio = RadioClient(
             self.update_status,

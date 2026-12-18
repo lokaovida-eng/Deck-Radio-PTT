@@ -94,7 +94,7 @@ class RadioClient:
         self.error_callback = error_callback
         self.host = DEFAULT_HOST
         self.channel = "CH-01 MILITAR"
-        self.mode = "WIFI_LOCAL"
+        self.mode = "INTERNET_GLOBAL"
         self.transmitting = False
         self.running = True
         self.sender_id = uuid.uuid4().hex[:8].encode("ascii")
@@ -122,7 +122,8 @@ class RadioClient:
     def start(self):
         self.thread.start()
         self.playback_thread.start()
-        self._start_local_receiver()
+        if self.mode == "WIFI_LOCAL":
+            self._start_local_receiver()
 
     def set_host(self, host):
         self.host = host.strip().rstrip("/")

@@ -41,6 +41,7 @@ class LocalPacketTests(unittest.TestCase):
 
     def test_local_transmission_sends_android_compatible_datagram(self):
         client = RadioClient(lambda *_: None, lambda *_: None, lambda *_: None, lambda *_: None)
+        client.mode = "WIFI_LOCAL"
         sink = DatagramSink()
         client.receiver_socket = sink
         client._send_pcm(np.array([1000, -1000], dtype="<i2").tobytes())
@@ -66,6 +67,10 @@ class LocalPacketTests(unittest.TestCase):
 
         self.assertTrue(receiving[-1])
         self.assertEqual(client.playback_queue.get_nowait(), pcm)
+
+    def test_radio_starts_in_internet_mode(self):
+        client = RadioClient(lambda *_: None, lambda *_: None, lambda *_: None, lambda *_: None)
+        self.assertEqual(client.mode, "INTERNET_GLOBAL")
 
     def test_global_url_matches_android_transport_selection(self):
         self.assertEqual(

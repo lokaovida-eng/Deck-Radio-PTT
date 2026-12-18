@@ -43,5 +43,4 @@ O modo Internet envia `[8 bytes SenderID][PCM]` pelo mesmo caminho WebSocket por
 
 Para conversar pela rede local, deixe os dois aplicativos em **WI-FI LOCAL**,
 na mesma rede e canal. Para usar a internet, selecione **INTERNET GLOBAL** nos
-dois aplicativos. O modo global depende do servidor WebSocket configurado no
-APK.
+dois aplicativos e use o mesmo canal. O Deck inicia em **INTERNET GLOBAL**.
