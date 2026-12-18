@@ -1,31 +1,29 @@
 # Deck Radio PTT
 
-Cliente Linux/Steam Deck para o rádio PTT **Rádio PTT Nextel Pro**.
+Cliente Linux/Steam Deck inspirado na interface e nos recursos do **Rádio PTT Nextel Pro** para Android.
 
-Ele usa o mesmo servidor WebSocket Render e os mesmos canais do aplicativo Android:
+## Recursos
 
-- CH-01 MILITAR
-- CH-02 TÁTICO
-- CH-03 OPERAÇÕES
-- CH-04 COMANDO
-- CH-05 VIP
+- Tema AMOLED preto e crimson neon, status colorido e brilho pulsante PTT.
+- Visualizador animado de áudio.
+- Rádio Wi-Fi local via multicast (`239.255.255.250:9999`).
+- Rádio Internet Global via WebSocket nos mesmos canais e servidor do app Android.
+- Cinco canais; CH-05 VIP solicita a senha `xxt`, como no APK.
+- Beep Nextel ao começar e encerrar a transmissão.
+- Botão PayPal e link para baixar o APK original.
+- PTT por toque/clique, `Espaço` ou `X`.
 
-## Download
+## Download e instalação no Steam Deck
 
-Baixe o arquivo `Deck-Radio-PTT.tar.gz` na seção Releases.
-
-## Instalação no Steam Deck
-
-No modo Desktop:
+Baixe `Deck-Radio-PTT.tar.gz` na página [Releases](https://github.com/lokaovida-eng/Deck-Radio-PTT/releases).
+No modo Desktop, abra o Konsole na pasta extraída e execute:
 
 ```bash
-tar -xzf Deck-Radio-PTT.tar.gz
-cd Deck-Radio-PTT
 chmod +x install.sh run.sh
 ./install.sh
 ```
 
-Depois procure **Deck Radio PTT** no menu de aplicativos.
+Depois abra **Deck Radio PTT** pelo menu Aplicativos.
 
 ## Executar sem instalar
 
@@ -34,13 +32,8 @@ python3 -m pip install --user -r requirements.txt
 ./run.sh
 ```
 
-## Controles
+## Protocolo local
 
-- Segure o botão PTT na tela.
-- Pressione e segure `Espaço`.
-- Pressione e segure `X`.
-- Selecione os canais na parte inferior.
-
-## Desenvolvido a partir do projeto Android
-
-Compatível com o protocolo PCM 16 kHz mono usado por `RadioPTTZFlip`.
+O modo Wi-Fi reproduz a estrutura UDP do APK:
+`[8 bytes SenderID][1 byte tamanho do canal][canal UTF-8][PCM 16 kHz mono]`.
+O modo Internet envia `[8 bytes SenderID][PCM]` pelo mesmo caminho WebSocket por canal.
