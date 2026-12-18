@@ -1,4 +1,6 @@
 import asyncio
+import ipaddress
+import os
 import queue
 import shutil
 import socket
@@ -6,6 +8,7 @@ import struct
 import subprocess
 import threading
 import uuid
+from urllib.parse import urlsplit
 
 import numpy as np
 import websockets
@@ -50,6 +53,39 @@ def parse_local_packet(packet):
     return channel, packet[audio_start:]
 
 
+def global_websocket_url(host, route):
+    host = host.strip().rstrip("/")
+    if not host:
+        raise ValueError("O host do servidor não pode ficar vazio")
+    explicit_scheme = "://" in host
+    parsed = urlsplit(host if explicit_scheme else f"//{host}")
+    authority = parsed.netloc
+    if not authority:
+        raise ValueError("Host do servidor inválido")
+
+    scheme = parsed.scheme.lower()
+    if scheme in ("https", "wss"):
+        websocket_scheme = "wss"
+    elif scheme in ("http", "ws"):
+        websocket_scheme = "ws"
+    elif explicit_scheme:
+        raise ValueError("Use ws://, wss://, http:// ou https://")
+    else:
+        hostname = parsed.hostname or ""
+        is_local = hostname.lower() == "localhost" or hostname.endswith(".local")
+        try:
+            address = ipaddress.ip_address(hostname)
+            is_local = is_local or address.is_private or address.is_loopback or address.is_link_local
+        except ValueError:
+            pass
+        websocket_scheme = "ws" if is_local else "wss"
+
+    base_path = parsed.path.rstrip("/")
+    if base_path.endswith(route):
+        base_path = base_path[: -len(route)]
+    return f"{websocket_scheme}://{authority}{base_path}{route}"
+
+
 class RadioClient:
     def __init__(self, status_callback, receiving_callback, level_callback, error_callback):
         self.status_callback = status_callback
@@ -63,7 +99,9 @@ class RadioClient:
         self.running = True
         self.sender_id = uuid.uuid4().hex[:8].encode("ascii")
         self.audio_backend = (
-            "sounddevice"
+            "pulse"
+            if shutil.which("parec") and shutil.which("pacat")
+            else "sounddevice"
             if sd is not None
             else "pipewire"
             if shutil.which("pw-record") and shutil.which("pw-play")
@@ -87,7 +125,7 @@ class RadioClient:
         self._start_local_receiver()
 
     def set_host(self, host):
-        self.host = host.strip().replace("wss://", "").replace("ws://", "").rstrip("/")
+        self.host = host.strip().rstrip("/")
         self._schedule_reconnect()
 
     def set_channel(self, channel):
@@ -111,7 +149,7 @@ class RadioClient:
         if self.transmitting:
             return
         if self.audio_backend is None:
-            self.error_callback("Áudio indisponível • instale PortAudio ou PipeWire")
+            self.error_callback("Áudio indisponível • requer PulseAudio, PipeWire ou PortAudio")
             self.status_callback("SEM ÁUDIO")
             return
         try:
@@ -127,6 +165,19 @@ class RadioClient:
                     callback=self._capture_callback,
                 )
                 self.capture_stream.start()
+            elif self.audio_backend == "pulse":
+                self.capture_process = subprocess.Popen(
+                    [
+                        "parec", "--raw", "--format=s16le",
+                        "--rate=16000", "--channels=1",
+                    ],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    bufsize=0,
+                    env=self._audio_environment(),
+                )
+                self.capture_thread = threading.Thread(target=self._capture_pipewire, daemon=True)
+                self.capture_thread.start()
             else:
                 self.capture_process = subprocess.Popen(
                     [
@@ -329,12 +380,22 @@ class RadioClient:
                     if playback_process is None or playback_process.poll() is not None:
                         playback_process = subprocess.Popen(
                             [
-                                "pw-play", "--raw", "--rate", str(SAMPLE_RATE),
-                                "--channels", "1", "--format", "s16", "-",
+                                *(
+                                    [
+                                        "pacat", "--playback", "--raw", "--format=s16le",
+                                        "--rate=16000", "--channels=1",
+                                    ]
+                                    if self.audio_backend == "pulse"
+                                    else [
+                                        "pw-play", "--raw", "--rate", str(SAMPLE_RATE),
+                                        "--channels", "1", "--format", "s16", "-",
+                                    ]
+                                ),
                             ],
                             stdin=subprocess.PIPE,
                             stderr=subprocess.PIPE,
                             bufsize=0,
+                            env=self._audio_environment(),
                         )
                     if playback_process.stdin is None:
                         raise RuntimeError("pw-play não abriu a entrada de áudio")
@@ -375,6 +436,15 @@ class RadioClient:
             process.kill()
             process.wait()
 
+    @staticmethod
+    def _audio_environment():
+        environment = os.environ.copy()
+        runtime_dir = environment.get("XDG_RUNTIME_DIR")
+        pulse_socket = f"{runtime_dir}/pulse/native" if runtime_dir else ""
+        if not environment.get("PULSE_SERVER") and pulse_socket and os.path.exists(pulse_socket):
+            environment["PULSE_SERVER"] = f"unix:{pulse_socket}"
+        return environment
+
     def _queue_beep(self, tones, amplitude):
         if self.audio_backend is None:
             return
@@ -405,7 +475,13 @@ class RadioClient:
                 await asyncio.sleep(0.25)
                 continue
             route = CHANNEL_ROUTES[self.channel]
-            url = f"wss://{self.host}{route}"
+            try:
+                url = global_websocket_url(self.host, route)
+            except ValueError as exc:
+                self.error_callback(str(exc))
+                self.status_callback("HOST INVÁLIDO")
+                await asyncio.sleep(1)
+                continue
             self.status_callback("CONECTANDO AO SERVIDOR GLOBAL...")
             try:
                 async with websockets.connect(

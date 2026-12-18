@@ -321,9 +321,9 @@ class RadioWindow(QWidget):
         if self.transmitting:
             color, caption, status = RED_BRIGHT, "PTT ON", "🎙  TRANSMITINDO VOZ PTT..."
         elif self.receiving:
-            color, caption, status = GREEN, "NEXTEL", "🔊  RECEBENDO ÁUDIO..."
+            color, caption, status = GREEN, "PTT", "🔊  RECEBENDO ÁUDIO..."
         else:
-            color, caption = RED, "NEXTEL"
+            color, caption = RED, "PTT"
             status = self.status_text
         self.ptt.setText(f"◉\n{caption}")
         self.ptt.setStyleSheet(

@@ -10,6 +10,7 @@ Cliente Linux/Steam Deck inspirado na interface e nos recursos do **Rádio PTT N
 - Rádio Internet Global via WebSocket nos mesmos canais e servidor do app Android.
 - Cinco canais; CH-05 VIP solicita a senha `xxt`, como no APK.
 - Beep Nextel ao começar e encerrar a transmissão.
+- Captura e reprodução de áudio via PulseAudio/PipeWire no SteamOS.
 - Botão PayPal e link para baixar o APK original.
 - PTT por toque/clique, `Espaço` ou `X`.
 
@@ -37,3 +38,10 @@ python3 -m pip install --user -r requirements.txt
 O modo Wi-Fi reproduz a estrutura UDP do APK:
 `[8 bytes SenderID][1 byte tamanho do canal][canal UTF-8][PCM 16 kHz mono]`.
 O modo Internet envia `[8 bytes SenderID][PCM]` pelo mesmo caminho WebSocket por canal.
+
+## Conexão
+
+Para conversar pela rede local, deixe os dois aplicativos em **WI-FI LOCAL**,
+na mesma rede e canal. Para usar a internet, selecione **INTERNET GLOBAL** nos
+dois aplicativos. O modo global depende do servidor WebSocket configurado no
+APK.
